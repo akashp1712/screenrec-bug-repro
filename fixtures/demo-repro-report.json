@@ -1,0 +1,50 @@
+{
+  "title": "Applying a coupon resets the cart quantity to 1",
+  "severity": "major",
+  "confidence": "high",
+  "failing_timestamp": "00:14",
+  "failure_moment": "Right after 'Apply' is clicked, the quantity stepper for 'Wireless Earbuds' jumps from 3 to 1 and the subtotal drops from ₹4,497 to ₹1,499 while a toast says 'SAVE10 applied'.",
+  "user_actions": [
+    {
+      "at": "00:02",
+      "action": "click",
+      "target": "'+' on the Wireless Earbuds quantity stepper, twice (1 → 3)"
+    },
+    {
+      "at": "00:06",
+      "action": "click",
+      "target": "'Have a coupon?' link"
+    },
+    {
+      "at": "00:09",
+      "action": "type",
+      "target": "Coupon input: SAVE10"
+    },
+    {
+      "at": "00:13",
+      "action": "click",
+      "target": "'Apply' button"
+    },
+    {
+      "at": "00:18",
+      "action": "scroll",
+      "target": "Order summary"
+    }
+  ],
+  "expected_behavior": "Quantity stays at 3 and 10% comes off ₹4,497 (total ₹4,047).",
+  "actual_behavior": "Quantity resets to 1 and 10% comes off ₹1,499 (total ₹1,349).",
+  "repro_steps": [
+    "Open /cart with one 'Wireless Earbuds' item.",
+    "Increase the quantity to 3 with the '+' stepper.",
+    "Click 'Have a coupon?' and type SAVE10.",
+    "Click 'Apply'.",
+    "Watch the quantity reset to 1 and the subtotal drop."
+  ],
+  "on_screen_clues": [
+    "Toast: \"SAVE10 applied\"",
+    "URL: localhost:3000/cart",
+    "DevTools network row: POST /api/cart/coupon 200"
+  ],
+  "suspected_area": "Coupon apply flow on the cart page: cart state looks replaced by the coupon response instead of merged, and that response carries the old quantity.",
+  "next_agent_prompt": "On /cart, applying coupon SAVE10 after changing an item's quantity from 1 to 3 resets the quantity to 1 (00:14 in the recording). Find where the coupon apply response updates cart state, merge the discount without overwriting line-item quantities (or make the API return current quantities), and add a test that changes quantity, applies a coupon, and asserts quantity 3 and total ₹4,047."
+}

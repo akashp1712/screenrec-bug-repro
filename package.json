@@ -1,0 +1,44 @@
+{
+  "name": "screenrec-bug-repro",
+  "version": "0.1.0",
+  "description": "Screen recording of a UI bug -> BUG_REPRO.md with the failing timestamp and repro steps, via gpt-6.3-astra video_read. CLI + agent skill.",
+  "type": "module",
+  "bin": {
+    "screenrec-bug-repro": "bin/screenrec-bug-repro.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "fixtures",
+    "SKILL.md",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "demo": "node bin/screenrec-bug-repro.js --demo"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "openai",
+    "gpt-6.3-astra",
+    "ai-agents",
+    "coding-agents",
+    "agent-skills",
+    "bug-report",
+    "claude-code",
+    "cli"
+  ],
+  "author": "Akash Panchal (https://akashpanchal.com)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/akashp1712/screenrec-bug-repro.git"
+  },
+  "homepage": "https://github.com/akashp1712/screenrec-bug-repro#readme",
+  "bugs": {
+    "url": "https://github.com/akashp1712/screenrec-bug-repro/issues"
+  }
+}
