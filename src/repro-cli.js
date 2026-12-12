@@ -3,6 +3,7 @@ import { basename, relative, resolve } from 'node:path';
 import { parseArgs } from './args.js';
 import { DEFAULT_MODEL } from './client.js';
 import { getClient } from './io.js';
+import { UI_DIMENSIONS, dimensionFailures, normalizeDimensions, parseMinDimensions } from './dimensions.js';
 import { REPRO_SCHEMA, renderBugReproMarkdown, reproduceBug, writeOnecueNote } from './repro.js';
 import { assertValid } from './validate.js';
 
@@ -21,6 +22,7 @@ export function reproHelp(cmd) {
     '      --onecue              Also save an open-loop memory in .onecue/memories/ for the next coding agent',
     '  -f, --format <md|json>    What to print to stdout (default: md)',
     '  -q, --quiet               Do not print the report',
+    '      --min-dimension <id=n> Exit 2 when a UI dimension scores below n, e.g. state_consistency=80',
     '      --keep-file           Keep the uploaded video instead of deleting it',
     '      --model <id>          Model (default: ' + DEFAULT_MODEL + ')',
     '      --demo, --dry-run     Show a sample report without an API key (writes files only with --out/--onecue)',
@@ -38,6 +40,7 @@ export async function runRepro(argv, io) {
   if (args.help || !argv.length) { io.out(reproHelp(io.cmd) + '\n'); return 0; }
   const format = args.format || 'md';
   if (!['md', 'json'].includes(format)) throw new Error('--format must be md or json');
+  const mins = parseMinDimensions(args['min-dimension'], UI_DIMENSIONS);
 
   const demo = args.demo || args['dry-run'];
   const model = args.model || DEFAULT_MODEL;
@@ -45,6 +48,7 @@ export async function runRepro(argv, io) {
   let source;
   if (demo) {
     report = assertValid(REPRO_SCHEMA, JSON.parse(await readFile(FIXTURE, 'utf8')), 'Demo fixture');
+    report.dimensions = normalizeDimensions(report.dimensions, UI_DIMENSIONS);
     source = 'demo/checkout-coupon-bug.mp4';
   } else {
     const file = args._[0];
@@ -65,10 +69,17 @@ export async function runRepro(argv, io) {
     await writeFile(resolve(io.cwd, outPath), md + '\n');
     io.err('Wrote ' + outPath + '\n');
   }
-  if (args.onecue) {
+  if (args.onecue && report.severity === 'none') {
+    io.err('No bug observed, so no OneCue memory was written.\n');
+  } else if (args.onecue) {
     const note = await writeOnecueNote(report, { cwd: io.cwd, source, reportPath: outPath || 'BUG_REPRO.md' });
     io.err('Wrote ' + relative(io.cwd, note) + '\n');
   }
   if (!args.quiet) io.out((format === 'json' ? JSON.stringify(report, null, 2) : md) + '\n');
-  return 0;
+  let code = 0;
+  for (const f of dimensionFailures(report.dimensions, mins)) {
+    io.err('Below minimum: ' + f.id + ' scored ' + f.score + ' (min ' + f.min + ')\n');
+    code = 2;
+  }
+  return code;
 }

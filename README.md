@@ -50,6 +50,16 @@ This is the real `--demo` output, abridged. The bug: a coupon resets the cart qu
 > |---|---|---|
 > | major | high | 00:14 |
 >
+> ## UI artifact eval (54/100 average)
+>
+> | Dimension | Score | Status | At | Evidence |
+> |---|--:|---|---|---|
+> | Visual stability | 92 | 🟢 pass | none | No layout shift or flicker during the flow |
+> | Interaction responsiveness | 84 | 🟢 pass | 00:13 | Apply shows feedback within about 300 ms |
+> | State consistency | 18 | 🔴 fail | 00:14 | Quantity jumps from 3 to 1 and the subtotal drops after Apply |
+> | Error handling | 40 | 🔴 fail | 00:14 | Toast says 'SAVE10 applied' while the cart is silently corrupted |
+> | Flow completion | 35 | 🔴 fail | 00:18 | The user cannot check out 3 items with the coupon |
+>
 > ## What breaks
 >
 > **At 00:14:** Right after 'Apply' is clicked, the quantity stepper for 'Wireless Earbuds' jumps from 3 to 1 and the subtotal drops from ₹4,497 to ₹1,499 while a toast says 'SAVE10 applied'.
@@ -79,6 +89,16 @@ This is the real `--demo` output, abridged. The bug: a coupon resets the cart qu
 | Severity | Confidence | Breaks at |
 |---|---|---|
 | major | high | 00:14 |
+
+## UI artifact eval (54/100 average)
+
+| Dimension | Score | Status | At | Evidence |
+|---|--:|---|---|---|
+| Visual stability | 92 | 🟢 pass | none | No layout shift or flicker during the flow |
+| Interaction responsiveness | 84 | 🟢 pass | 00:13 | Apply shows feedback within about 300 ms |
+| State consistency | 18 | 🔴 fail | 00:14 | Quantity jumps from 3 to 1 and the subtotal drops after Apply |
+| Error handling | 40 | 🔴 fail | 00:14 | Toast says 'SAVE10 applied' while the cart is silently corrupted |
+| Flow completion | 35 | 🔴 fail | 00:18 | The user cannot check out 3 items with the coupon |
 
 ## What breaks
 
@@ -125,6 +145,22 @@ On /cart, applying coupon SAVE10 after changing an item's quantity from 1 to 3 r
 
 </details>
 
+## Eval dimensions
+
+Every report also scores the recording as a UI artifact. Each is scored 0–100 (pass ≥ 80, warn 50–79, fail < 50) with one line of evidence, so you can compare runs and gate releases on any of them. A clean recording comes back as "no failure observed" with high scores, so it doubles as a UI regression check.
+
+| Dimension | What it checks |
+|---|---|
+| `visual_stability` | Layout shift, flicker, broken rendering, clipped elements |
+| `interaction_responsiveness` | Click-to-feedback latency, frozen spinners, dead buttons |
+| `state_consistency` | Totals, badges, forms and UI state after each action |
+| `error_handling` | Clear vs confusing or silent errors, and recovery paths |
+| `flow_completion` | Whether the flow finished cleanly without friction |
+
+~~~bash
+screenrec-bug-repro checkout.mp4 --min-dimension state_consistency=80   # exit code 2 if lower
+~~~
+
 ## Hand it to the next agent
 
 `--onecue` also saves the bug as an open-loop memory in `.onecue/memories/YYYY-MM-DD-HHMM-open_loop-<slug>.md` ([OneCue](https://onecue.sh) format). Claude Code, Cursor, Codex or Devin pick it up the next time they touch that area, even in a fresh session.
@@ -164,6 +200,7 @@ screenrec-bug-repro <bug.mp4|bug.mov|bug.webm> [options]
 | `--onecue` | off | Also save a OneCue open-loop memory |
 | `-f, --format <md\|json>` | `md` | What to print to stdout |
 | `-q, --quiet` | off | Don't print the report |
+| `--min-dimension <id=n,...>` | off | Exit code 2 when a UI dimension scores below n |
 | `--keep-file` | off | Keep the uploaded video |
 | `--model <id>` | `gpt-6.3-astra` | Model to use (the only one with video understanding today) |
 | `--demo`, `--dry-run` | off | Sample report, no key needed (writes files only with `--out` or `--onecue`) |

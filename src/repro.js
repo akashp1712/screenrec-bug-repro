@@ -2,7 +2,8 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import { DEFAULT_MODEL, jsonSchemaFormat, parseJsonOutput } from './client.js';
-import { TIMESTAMP_PATTERN } from './time.js';
+import { TIMESTAMP_OR_NONE_PATTERN, TIMESTAMP_PATTERN } from './time.js';
+import { UI_DIMENSIONS, dimensionItemSchema, dimensionsInstruction, normalizeDimensions, overallScore, renderScorecard } from './dimensions.js';
 import { assertValid } from './validate.js';
 
 export const VIDEO_EXTENSIONS = ['.mp4', '.mov', '.webm'];
@@ -25,14 +26,20 @@ export const REPRO_SCHEMA = {
   type: 'object',
   additionalProperties: false,
   required: [
-    'title', 'severity', 'confidence', 'failing_timestamp', 'failure_moment', 'user_actions',
+    'title', 'severity', 'confidence', 'dimensions', 'failing_timestamp', 'failure_moment', 'user_actions',
     'expected_behavior', 'actual_behavior', 'repro_steps', 'on_screen_clues', 'suspected_area', 'next_agent_prompt',
   ],
   properties: {
     title: str,
-    severity: { type: 'string', enum: ['blocker', 'major', 'minor', 'cosmetic'] },
+    severity: { type: 'string', enum: ['blocker', 'major', 'minor', 'cosmetic', 'none'] },
     confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
-    failing_timestamp: ts,
+    dimensions: {
+      type: 'array',
+      items: dimensionItemSchema(UI_DIMENSIONS, {
+        timestamp: { type: 'string', pattern: TIMESTAMP_OR_NONE_PATTERN, description: 'MM:SS of the key moment, or none' },
+      }),
+    },
+    failing_timestamp: { type: 'string', pattern: TIMESTAMP_OR_NONE_PATTERN, description: 'MM:SS where the UI goes wrong, or none if no bug is visible' },
     failure_moment: { type: 'string', description: 'What is on screen at the exact moment the UI goes wrong' },
     user_actions: { type: 'array', items: action },
     expected_behavior: str,
@@ -53,6 +60,8 @@ export const REPRO_INSTRUCTIONS = [
   'Copy on-screen clues verbatim: error messages, toasts, URLs, console text, status codes. Use narration or audio if present.',
   'Do not guess at code you cannot see. suspected_area names the UI flow or component.',
   'next_agent_prompt is a self-contained instruction for a coding agent (Claude Code, Cursor, Codex) to reproduce, fix and test the bug.',
+  'If the recording shows no bug, say so in the title, set severity and failing_timestamp to none, and leave repro_steps describing the flow that worked.',
+  dimensionsInstruction(UI_DIMENSIONS),
   'Use MM:SS timestamps from the start of the video.',
 ].join('\n');
 
@@ -83,7 +92,9 @@ export async function reproduceBug(filePath, { client, context, model = DEFAULT_
   try {
     fileId = (await client.uploadFile(filePath)).id;
     const response = await client.createResponse(buildReproRequest({ fileId, context, model }));
-    return assertValid(REPRO_SCHEMA, parseJsonOutput(response), 'Bug repro');
+    const report = assertValid(REPRO_SCHEMA, parseJsonOutput(response), 'Bug repro');
+    report.dimensions = normalizeDimensions(report.dimensions, UI_DIMENSIONS);
+    return report;
   } finally {
     if (fileId && !keepFile) await client.deleteFile(fileId).catch(() => {});
   }
@@ -93,8 +104,10 @@ export function renderBugReproMarkdown(report, { source = 'recording', model = D
   const lines = ['# Bug repro: ' + report.title, ''];
   lines.push('> Generated from `' + source + '` by ' + model + (demo ? ' (demo fixture, no API call)' : '') + '. Verify the steps before you trust them.', '');
   lines.push('| Severity | Confidence | Breaks at |', '|---|---|---|', '| ' + report.severity + ' | ' + report.confidence + ' | ' + report.failing_timestamp + ' |', '');
+  lines.push('## UI artifact eval (' + overallScore(report.dimensions) + '/100 average)', '');
+  lines.push(renderScorecard(report.dimensions, [['At', (d) => d.timestamp]]), '');
   lines.push('## What breaks', '');
-  lines.push('**At ' + report.failing_timestamp + ':** ' + report.failure_moment, '');
+  lines.push((report.failing_timestamp === 'none' ? '**No failure observed.** ' : '**At ' + report.failing_timestamp + ':** ') + report.failure_moment, '');
   lines.push('**Expected:** ' + report.expected_behavior, '');
   lines.push('**Actual:** ' + report.actual_behavior, '');
   lines.push('## Repro steps', '');
