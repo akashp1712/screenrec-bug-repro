@@ -42,6 +42,14 @@
       "status": "fail",
       "timestamp": "00:18",
       "evidence": "The user cannot check out 3 items with the coupon"
+    },
+    {
+      "id": "ai_slop",
+      "label": "Design craft (anti-slop)",
+      "score": 74,
+      "status": "warn",
+      "timestamp": "00:13",
+      "evidence": "Generic sparkle icon and filler toast copy 'Woohoo! Savings unlocked ✨'"
     }
   ],
   "failing_timestamp": "00:14",

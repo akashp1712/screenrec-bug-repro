@@ -48,7 +48,7 @@ test('BUG_REPRO.md has the failing moment, steps and an agent prompt', () => {
   const md = renderBugReproMarkdown(demo, { source: 'bug.mp4' });
   assert.match(md, /^# Bug repro: Applying a coupon resets the cart quantity to 1/);
   assert.match(md, /\| major \| high \| 00:14 \|/);
-  assert.match(md, /## UI artifact eval \(54\/100 average\)/);
+  assert.match(md, /## UI artifact eval \(57\/100 average\)/);
   assert.match(md, /\| State consistency \| 18 \| 🔴 fail \| 00:14 \|/);
   assert.ok(md.indexOf('UI artifact eval') < md.indexOf('## What breaks'));
   assert.match(md, /\*\*At 00:14:\*\*/);
@@ -90,7 +90,7 @@ test('a clean recording renders as no failure observed', () => {
   assert.match(md, /\| none \| high \| none \|/);
 });
 
-test('live output must contain all 5 UI dimensions', async () => {
+test('live output must contain all 6 UI dimensions', async () => {
   const p = await tmpFile('bug.mp4');
   await assert.rejects(reproduceBug(p, { client: fakeClient({ ...demo, dimensions: demo.dimensions.slice(1) }) }), /Missing dimensions: visual_stability/);
   assert.match(buildReproRequest({ fileId: 'f' }).instructions, /state_consistency/);

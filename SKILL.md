@@ -34,5 +34,6 @@ Do not use it for screenshots or logs. Read those directly.
 
 ## Notes
 
+- Every report scores 6 UI dimensions 0-100 (pass >= 80, warn 50-79, fail < 50): visual_stability, interaction_responsiveness, state_consistency, error_handling, flow_completion, ai_slop (design craft: generic AI-generated UI tells). Gate one with --min-dimension id=n (exit 2 when below). A clean recording returns severity none.
 - The video is uploaded to OpenAI (Files API) and deleted after the run. Don't use it on recordings with secrets on screen unless the user agrees.
 - `--demo` shows sample output without an API key.

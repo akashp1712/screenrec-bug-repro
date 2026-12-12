@@ -11,7 +11,7 @@
   <img alt="Powered by GPT-6.3 Astra" src="https://img.shields.io/badge/powered%20by-GPT--6.3%20Astra-a78bfa?style=flat-square">
 </p>
 
-<p><a href="#try-it-in-10-seconds">Try it</a> · <a href="#how-it-works">How it works</a> · <a href="#sample-output">Sample output</a> · <a href="#use-it-with-your-coding-agent">Agent skill</a> · <a href="#cli-reference">CLI reference</a></p>
+<p><a href="#try-it-in-10-seconds">Try it</a> · <a href="#think-in-evals">Think in evals</a> · <a href="#how-it-works">How it works</a> · <a href="#sample-output">Sample output</a> · <a href="#use-it-with-your-coding-agent">Agent skill</a> · <a href="#cli-reference">CLI reference</a></p>
 
 </div>
 
@@ -34,6 +34,16 @@ npx github:akashp1712/screenrec-bug-repro bug.mp4 --onecue
 
 That writes `BUG_REPRO.md` (and a [OneCue](https://onecue.sh) memory) in the current folder. Tell your agent: *"Read BUG_REPRO.md and fix it."*
 
+## Think in evals
+
+![How to think in evals: level 1 vibes, level 2 text-only evals, level 3 multimodal dimension evals from raw artifact to dimensions, thresholds, timestamped evidence and a CI gate](assets/eval-mental-model.png)
+
+Checking one run by hand tells you it worked once. Grading DOM text or logs misses flicker, frozen spinners and visual slop, because none of that is in the text. A useful eval has four parts: a named dimension, the real artifact, a threshold, and a gate that fails the build.
+
+![The 6 UI eval dimensions: visual_stability, interaction_responsiveness, state_consistency, error_handling, flow_completion and ai_slop, each with what fails and whether it needs video frames](assets/eval-dimensions.png)
+
+Each report scores six named dimensions, including `ai_slop`, which catches output that is technically correct but reads as generic AI. Scores run 0–100: pass at 80 and above, warn at 50–79, fail below 50. Every score comes with a timestamped line of evidence, so you can check the model's claim against the recording yourself.
+
 ## How it works
 
 ![Architecture: screen recording to Files API upload, to gpt-6.3-astra with the video_read tool, to a strict schema check, to BUG_REPRO.md and a OneCue memory](assets/architecture.png)
@@ -50,7 +60,7 @@ This is the real `--demo` output, abridged. The bug: a coupon resets the cart qu
 > |---|---|---|
 > | major | high | 00:14 |
 >
-> ## UI artifact eval (54/100 average)
+> ## UI artifact eval (57/100 average)
 >
 > | Dimension | Score | Status | At | Evidence |
 > |---|--:|---|---|---|
@@ -59,6 +69,7 @@ This is the real `--demo` output, abridged. The bug: a coupon resets the cart qu
 > | State consistency | 18 | 🔴 fail | 00:14 | Quantity jumps from 3 to 1 and the subtotal drops after Apply |
 > | Error handling | 40 | 🔴 fail | 00:14 | Toast says 'SAVE10 applied' while the cart is silently corrupted |
 > | Flow completion | 35 | 🔴 fail | 00:18 | The user cannot check out 3 items with the coupon |
+> | Design craft (anti-slop) | 74 | 🟡 warn | 00:13 | Generic sparkle icon and filler toast copy 'Woohoo! Savings unlocked ✨' |
 >
 > ## What breaks
 >
@@ -90,7 +101,7 @@ This is the real `--demo` output, abridged. The bug: a coupon resets the cart qu
 |---|---|---|
 | major | high | 00:14 |
 
-## UI artifact eval (54/100 average)
+## UI artifact eval (57/100 average)
 
 | Dimension | Score | Status | At | Evidence |
 |---|--:|---|---|---|
@@ -99,6 +110,7 @@ This is the real `--demo` output, abridged. The bug: a coupon resets the cart qu
 | State consistency | 18 | 🔴 fail | 00:14 | Quantity jumps from 3 to 1 and the subtotal drops after Apply |
 | Error handling | 40 | 🔴 fail | 00:14 | Toast says 'SAVE10 applied' while the cart is silently corrupted |
 | Flow completion | 35 | 🔴 fail | 00:18 | The user cannot check out 3 items with the coupon |
+| Design craft (anti-slop) | 74 | 🟡 warn | 00:13 | Generic sparkle icon and filler toast copy 'Woohoo! Savings unlocked ✨' |
 
 ## What breaks
 
@@ -147,7 +159,7 @@ On /cart, applying coupon SAVE10 after changing an item's quantity from 1 to 3 r
 
 ## Eval dimensions
 
-Every report also scores the recording as a UI artifact. Each is scored 0–100 (pass ≥ 80, warn 50–79, fail < 50) with one line of evidence, so you can compare runs and gate releases on any of them. A clean recording comes back as "no failure observed" with high scores, so it doubles as a UI regression check.
+Every report also scores the recording as a UI artifact on six dimensions. Each is scored 0–100 (pass ≥ 80, warn 50–79, fail < 50) with one line of evidence, so you can compare runs and gate releases on any of them. A clean recording comes back as "no failure observed" with high scores, so it doubles as a UI regression check.
 
 | Dimension | What it checks |
 |---|---|
@@ -156,6 +168,7 @@ Every report also scores the recording as a UI artifact. Each is scored 0–100 
 | `state_consistency` | Totals, badges, forms and UI state after each action |
 | `error_handling` | Clear vs confusing or silent errors, and recovery paths |
 | `flow_completion` | Whether the flow finished cleanly without friction |
+| `ai_slop` | Design craft (anti-slop): intentional product craft vs generic AI-generated UI (cookie-cutter gradients, sparkle icons, filler copy, off-grid spacing) |
 
 ~~~bash
 screenrec-bug-repro checkout.mp4 --min-dimension state_consistency=80   # exit code 2 if lower
