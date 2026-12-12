@@ -1,37 +1,91 @@
-# screenrec-bug-repro
+<div align="center">
 
-**Stop writing bug reports. Record the bug, and your coding agent gets the repro.**
+<h1>screenrec-bug-repro</h1>
 
-Drop in a screen recording of a UI bug. `gpt-6.3-astra` watches it with its native `video_read` tool, finds the exact second things break, lists what was clicked and typed, and writes a `BUG_REPRO.md` with expected vs actual behaviour, repro steps and a ready-to-paste prompt for Claude Code, Cursor or Codex.
+<p><b>Stop writing bug reports. Record the bug and your coding agent gets the repro.</b></p>
+
+<p>
+  <img alt="Node 20+" src="https://img.shields.io/badge/node-%E2%89%A520-3c873a?style=flat-square">
+  <img alt="Zero dependencies" src="https://img.shields.io/badge/dependencies-0-2dd4bf?style=flat-square">
+  <img alt="MIT License" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square">
+  <img alt="Powered by GPT-6.3 Astra" src="https://img.shields.io/badge/powered%20by-GPT--6.3%20Astra-a78bfa?style=flat-square">
+</p>
+
+<p><a href="#try-it-in-10-seconds">Try it</a> · <a href="#how-it-works">How it works</a> · <a href="#sample-output">Sample output</a> · <a href="#use-it-with-your-coding-agent">Agent skill</a> · <a href="#cli-reference">CLI reference</a></p>
+
+</div>
+
+Drop in a screen recording of a UI bug. `gpt-6.3-astra` watches it with its native `video_read` tool, finds the exact second things break, lists what was clicked and typed, and writes a `BUG_REPRO.md` with expected vs actual, repro steps and a ready-to-paste prompt for Claude Code, Cursor or Codex. The next agent starts from evidence instead of "it's broken on checkout".
+
+## Try it in 10 seconds
+
+No API key, no credits. This prints a bundled sample report:
 
 ~~~bash
 npx github:akashp1712/screenrec-bug-repro --demo
 ~~~
 
-The demo prints a sample report, with no API key and no credits spent.
-
-## Quickstart
+Then run it on a real recording:
 
 ~~~bash
 export OPENAI_API_KEY=sk-...
-
-npx github:akashp1712/screenrec-bug-repro bug.mp4
-npx github:akashp1712/screenrec-bug-repro bug.mov --context "Staging, Chrome, logged in as a free user" --onecue
+npx github:akashp1712/screenrec-bug-repro bug.mp4 --onecue
 ~~~
 
-That writes `BUG_REPRO.md` in the current folder. Then tell your agent: *"Read BUG_REPRO.md and fix it."*
+That writes `BUG_REPRO.md` (and a [OneCue](https://onecue.sh) memory) in the current folder. Tell your agent: *"Read BUG_REPRO.md and fix it."*
 
-## Example output
+## How it works
 
+![Architecture: screen recording to Files API upload, to gpt-6.3-astra with the video_read tool, to a strict schema check, to BUG_REPRO.md and a OneCue memory](assets/architecture.png)
+
+1. The recording is uploaded with the Files API (`purpose: user_data`).
+2. The Responses API call turns on the [`video_read` tool](https://developers.openai.com/api/docs/guides/tools-video-understanding) (`execution: "server"`) with an `input_video_reference`. The model chooses what to watch and rereads short ranges at a higher frame rate around the failure.
+3. The answer comes back in a strict JSON schema, is validated again locally, and is written as `BUG_REPRO.md`. The uploaded video is deleted afterwards.
+
+## Sample output
+
+This is the real `--demo` output, abridged. The bug: a coupon resets the cart quantity.
+
+> | Severity | Confidence | Breaks at |
+> |---|---|---|
+> | major | high | 00:14 |
+>
+> ## What breaks
+>
+> **At 00:14:** Right after 'Apply' is clicked, the quantity stepper for 'Wireless Earbuds' jumps from 3 to 1 and the subtotal drops from ₹4,497 to ₹1,499 while a toast says 'SAVE10 applied'.
+>
+> **Expected:** Quantity stays at 3 and 10% comes off ₹4,497 (total ₹4,047).
+>
+> **Actual:** Quantity resets to 1 and 10% comes off ₹1,499 (total ₹1,349).
+>
+> ## Repro steps
+>
+> 1. Open /cart with one 'Wireless Earbuds' item.
+> 2. Increase the quantity to 3 with the '+' stepper.
+> 3. Click 'Have a coupon?' and type SAVE10.
+> 4. Click 'Apply'.
+> 5. Watch the quantity reset to 1 and the subtotal drop.
+>
+> *…plus what the user did, on-screen clues, the suspected area and a prompt for your coding agent.*
+
+<details>
+<summary>Full demo output</summary>
+
+```markdown
 # Bug repro: Applying a coupon resets the cart quantity to 1
+
+> Generated from `demo/checkout-coupon-bug.mp4` by gpt-6.3-astra (demo fixture, no API call). Verify the steps before you trust them.
 
 | Severity | Confidence | Breaks at |
 |---|---|---|
 | major | high | 00:14 |
 
+## What breaks
+
 **At 00:14:** Right after 'Apply' is clicked, the quantity stepper for 'Wireless Earbuds' jumps from 3 to 1 and the subtotal drops from ₹4,497 to ₹1,499 while a toast says 'SAVE10 applied'.
 
 **Expected:** Quantity stays at 3 and 10% comes off ₹4,497 (total ₹4,047).
+
 **Actual:** Quantity resets to 1 and 10% comes off ₹1,499 (total ₹1,349).
 
 ## Repro steps
@@ -42,63 +96,96 @@ That writes `BUG_REPRO.md` in the current folder. Then tell your agent: *"Read B
 4. Click 'Apply'.
 5. Watch the quantity reset to 1 and the subtotal drop.
 
+## What the user did
+
+| Time | Action | Target |
+|---|---|---|
+| 00:02 | click | '+' on the Wireless Earbuds quantity stepper, twice (1 → 3) |
+| 00:06 | click | 'Have a coupon?' link |
+| 00:09 | type | Coupon input: SAVE10 |
+| 00:13 | click | 'Apply' button |
+| 00:18 | scroll | Order summary |
+
+## On-screen clues
+
+- Toast: "SAVE10 applied"
+- URL: localhost:3000/cart
+- DevTools network row: POST /api/cart/coupon 200
+
+## Suspected area
+
+Coupon apply flow on the cart page: cart state looks replaced by the coupon response instead of merged, and that response carries the old quantity.
+
 ## Prompt for your coding agent
 
-On /cart, applying coupon SAVE10 after changing an item's quantity from 1 to 3 resets the
-quantity to 1 (00:14 in the recording). Find where the coupon apply response updates cart
-state, merge the discount without overwriting line-item quantities, and add a test ...
+~~~text
+On /cart, applying coupon SAVE10 after changing an item's quantity from 1 to 3 resets the quantity to 1 (00:14 in the recording). Find where the coupon apply response updates cart state, merge the discount without overwriting line-item quantities (or make the API return current quantities), and add a test that changes quantity, applies a coupon, and asserts quantity 3 and total ₹4,047.
+~~~
+```
 
-## Hand it to your next coding agent
+</details>
 
-`--onecue` also saves the bug as an open-loop memory in `.onecue/memories/YYYY-MM-DD-HHMM-open_loop-<slug>.md` (the [OneCue](https://onecue.sh) format), so Claude Code, Cursor, Codex or Devin pick it up the next time they touch that area.
+## Hand it to the next agent
 
-## Use it as an agent skill
+`--onecue` also saves the bug as an open-loop memory in `.onecue/memories/YYYY-MM-DD-HHMM-open_loop-<slug>.md` ([OneCue](https://onecue.sh) format). Claude Code, Cursor, Codex or Devin pick it up the next time they touch that area, even in a fresh session.
 
-The repo ships a [`SKILL.md`](SKILL.md), so your coding agent can run it on its own when you hand it a recording:
+## Use it with your coding agent
+
+The repo ships a [`SKILL.md`](SKILL.md), so your agent knows when to run this and what to do with the result. Two steps.
+
+**1. Install the skill** (pick your agent)
+
+| Agent | Run in your project root |
+|---|---|
+| Claude Code | `mkdir -p .claude/skills/screenrec-bug-repro && curl -fsSL https://raw.githubusercontent.com/akashp1712/screenrec-bug-repro/main/SKILL.md -o .claude/skills/screenrec-bug-repro/SKILL.md` |
+| Codex and other `.agents` readers | `mkdir -p .agents/skills/screenrec-bug-repro && curl -fsSL https://raw.githubusercontent.com/akashp1712/screenrec-bug-repro/main/SKILL.md -o .agents/skills/screenrec-bug-repro/SKILL.md` |
+| Cursor or anything else | Paste the contents of [`SKILL.md`](SKILL.md) into a project rule or your custom instructions |
+
+**2. Set your key and ask**
 
 ~~~bash
-npx skills add akashp1712/screenrec-bug-repro
+export OPENAI_API_KEY=sk-...
 ~~~
 
-Or copy `SKILL.md` to `.claude/skills/screenrec-bug-repro/SKILL.md` (Claude Code) or `.agents/skills/screenrec-bug-repro/SKILL.md`.
+> *"Here's bug.mp4. Reproduce it, fix it, and add a test."*
 
-## Options
+Your agent runs the tool, reads `BUG_REPRO.md`, reproduces the bug itself before touching code, then fixes it and updates the OneCue note.
 
-| Flag | What it does |
-|---|---|
-| `--context <text>` | Anything the video doesn't show: branch, account, browser |
-| `-o, --out <file>` | Report path (default `BUG_REPRO.md`) |
-| `--onecue` | Also save a OneCue open-loop memory |
-| `-f, --format md\|json` | What to print to stdout |
-| `-q, --quiet` | Don't print the report |
-| `--keep-file` | Don't delete the uploaded video |
-| `--model <id>` | Defaults to `gpt-6.3-astra` (currently the only model with video understanding) |
-| `--demo`, `--dry-run` | Sample output, no key needed |
+## CLI reference
 
-Supported formats: `.mp4`, `.mov`, `.webm`. Narrate while you record ("now I click Apply…") and the model uses that too.
+~~~text
+screenrec-bug-repro <bug.mp4|bug.mov|bug.webm> [options]
+~~~
 
-## How it works
+| Flag | Default | What it does |
+|---|---|---|
+| `--context <text>` | none | What the video doesn't show: branch, account, browser |
+| `-o, --out <file>` | `BUG_REPRO.md` | Where to write the report |
+| `--onecue` | off | Also save a OneCue open-loop memory |
+| `-f, --format <md\|json>` | `md` | What to print to stdout |
+| `-q, --quiet` | off | Don't print the report |
+| `--keep-file` | off | Keep the uploaded video |
+| `--model <id>` | `gpt-6.3-astra` | Model to use (the only one with video understanding today) |
+| `--demo`, `--dry-run` | off | Sample report, no key needed (writes files only with `--out` or `--onecue`) |
 
-1. The recording is uploaded with the Files API (`purpose: user_data`).
-2. The Responses API call enables the native [`video_read` tool](https://developers.openai.com/api/docs/guides/tools-video-understanding) (`execution: "server"`) and passes an `input_video_reference` to the file. `gpt-6.3-astra` inspects the video on its own, rereading short ranges at a higher frame rate around the moment the UI breaks.
-3. The answer comes back in a strict JSON schema, gets validated locally, and is written as `BUG_REPRO.md`. The uploaded video is deleted afterwards unless you pass `--keep-file`.
+Formats: `.mp4`, `.mov`, `.webm`. Narrate while you record ("now I click Apply…") and the model uses that too. The recording is uploaded to OpenAI, so don't use it on videos with secrets on screen.
 
-## Also see
+## More from this set
 
-- [astra-voice-eval](https://github.com/akashp1712/astra-voice-eval): audio-native eval for voice-agent calls
-- [astra-av](https://github.com/akashp1712/astra-av): both tools in one CLI and agent skill
+- [**astra-voice-eval**](https://github.com/akashp1712/astra-voice-eval): Hear what your transcript hides: talk-overs, dead air, tone
+- [**astra-av**](https://github.com/akashp1712/astra-av): Both tools in one CLI and skill
 
 ## Development
 
 ~~~bash
 git clone https://github.com/akashp1712/screenrec-bug-repro
 cd screenrec-bug-repro
-npm test        # node --test, zero dependencies
+npm test         # node --test, zero dependencies
 npm run demo
 ~~~
 
-Requires Node.js 20 or newer. No runtime dependencies: built-in `fetch`, `FormData` and `node:test`.
+Node.js 20 or newer. No runtime dependencies: built-in `fetch`, `FormData` and `node:test`.
 
 ## License
 
-MIT © Akash Panchal
+MIT © [Akash Panchal](https://akashpanchal.com)
