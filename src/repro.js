@@ -49,7 +49,7 @@ export const REPRO_INSTRUCTIONS = [
   'Use video_read to inspect the recording. Re-read short ranges at a higher frame rate around the moment things go wrong.',
   'List every user action (click, type, scroll, navigation) with its timestamp.',
   'Find the exact moment the UI diverges from what it should do, and describe what is on screen then.',
-  'State expected vs actual behaviour and write minimal numbered repro steps a developer can follow.',
+  'State expected vs actual behaviour and write minimal repro steps a developer can follow, one action per step, without numbering them.',
   'Copy on-screen clues verbatim: error messages, toasts, URLs, console text, status codes. Use narration or audio if present.',
   'Do not guess at code you cannot see. suspected_area names the UI flow or component.',
   'next_agent_prompt is a self-contained instruction for a coding agent (Claude Code, Cursor, Codex) to reproduce, fix and test the bug.',
@@ -98,7 +98,7 @@ export function renderBugReproMarkdown(report, { source = 'recording', model = D
   lines.push('**Expected:** ' + report.expected_behavior, '');
   lines.push('**Actual:** ' + report.actual_behavior, '');
   lines.push('## Repro steps', '');
-  report.repro_steps.forEach((s, i) => lines.push(i + 1 + '. ' + s));
+  report.repro_steps.forEach((s, i) => lines.push(i + 1 + '. ' + stripStepNumber(s)));
   lines.push('');
   if (report.user_actions.length) {
     lines.push('## What the user did', '', '| Time | Action | Target |', '|---|---|---|');
@@ -113,6 +113,11 @@ export function renderBugReproMarkdown(report, { source = 'recording', model = D
   lines.push('## Suspected area', '', report.suspected_area, '');
   lines.push('## Prompt for your coding agent', '', '~~~text', report.next_agent_prompt, '~~~');
   return lines.join('\n');
+}
+
+// Models often number the steps themselves. We number them, so strip any prefix.
+export function stripStepNumber(s) {
+  return String(s).replace(/^\s*(?:step\s*)?\d+\s*[.):-]\s*/i, '').trim();
 }
 
 export function slugify(s) {
@@ -141,7 +146,7 @@ export function renderOnecueNote(report, { source, project, now = new Date(), re
     '',
     '## Why it mattered',
     '',
-    'Reproduced from a screen recording (confidence: ' + report.confidence + '). Steps: ' + report.repro_steps.map((s, i) => i + 1 + ') ' + s).join(' ') + ' Full report: ' + reportPath + '.',
+    'Reproduced from a screen recording (confidence: ' + report.confidence + '). Steps: ' + report.repro_steps.map((s, i) => i + 1 + ') ' + stripStepNumber(s)).join(' ') + ' Full report: ' + reportPath + '.',
     '',
     '## Revisit when',
     '',

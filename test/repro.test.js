@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { assertValid } from '../src/validate.js';
-import { REPRO_SCHEMA, buildReproRequest, renderBugReproMarkdown, renderOnecueNote, reproduceBug, slugify, writeOnecueNote } from '../src/repro.js';
+import { stripStepNumber, REPRO_SCHEMA, buildReproRequest, renderBugReproMarkdown, renderOnecueNote, reproduceBug, slugify, writeOnecueNote } from '../src/repro.js';
 import { assertStrictSchema, fakeClient, tmp, tmpFile } from './helpers.js';
 
 const demo = JSON.parse(await readFile(new URL('../fixtures/demo-repro-report.json', import.meta.url), 'utf8'));
@@ -68,4 +68,13 @@ test('OneCue memory follows the .onecue/memories template', async () => {
   assert.match(renderOnecueNote(demo, { source: 'x.mp4' }), /project: unknown/);
   assert.equal(slugify('  Hello, World!! '), 'hello-world');
   assert.equal(slugify('!!!'), 'bug');
+});
+
+test('strips step numbers the model adds itself', () => {
+  assert.equal(stripStepNumber('1. Open /cart'), 'Open /cart');
+  assert.equal(stripStepNumber('Step 2) Click Apply'), 'Click Apply');
+  assert.equal(stripStepNumber('3: Wait'), 'Wait');
+  assert.equal(stripStepNumber('Open 3 tabs'), 'Open 3 tabs');
+  const md = renderBugReproMarkdown({ ...demo, repro_steps: ['1. Open /cart', '2. Click Apply'] });
+  assert.match(md, /## Repro steps\n\n1\. Open \/cart\n2\. Click Apply/);
 });
